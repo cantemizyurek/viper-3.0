@@ -22,3 +22,7 @@ import_code("./managers/theme/theme-manager.src")
 test "configuration", function()
     import_code("./tests/config.test.src")
 end function
+
+import_code("./mediator.src")
+import_code("./managers/macro/macro-manager.src")
+import_code("./tests/macro.test.src")

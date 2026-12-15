@@ -12,7 +12,7 @@ CommandManager.getCommand = function(command)
     if not(hasIndex(self.commands,command)) or self.commands[command] == null then return Error.New("There is no command with the name " + command)
     return self.commands[command]
 end function
-CommandManager.executeCommand = function(str, aliasTrail = null)
+CommandManager.executeCommand = function(str, aliasTrail = null, macroTrail = null)
     if str == null then return
     if typeof(str) != "string" then return self.queue.push(Error.New("Invalid command text"))
     if str.len > 0 and str[-1] == char(13) then str = str[0:-1]
@@ -34,12 +34,15 @@ CommandManager.executeCommand = function(str, aliasTrail = null)
         if newArgs.len() > 0 then newArgs = newArgs.join(" ") + " "
         if newArgs.len() == 0 then newArgs = ""
         args = newArgs + args
-        return self.executeCommand(command + " " + args, aliasTrail)
+        return self.executeCommand(command + " " + args, aliasTrail, macroTrail)
     end if
     if command.indexOf("@") == 0 then
         macroManager = self.mediator.getExtension("macroManager")
-        result = macroManager.runMacro(slice(command, 1))
-        if result isa Error then self.queue.push(result)
+        result = macroManager.runMacro(slice(command, 1), macroTrail)
+        if result isa Error then
+            if macroTrail != null and result isa MacroCycleError then return result
+            self.queue.push(result)
+        end if
         return
     end if
     if not(hasIndex(self.commands,command)) or self.commands[command] == null then return self.queue.push(Error.New("There is no command with the name " + command))

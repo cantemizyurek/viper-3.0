@@ -16,3 +16,9 @@
 - Validation préalable des suppressions de sessions par lot.
 - Remplacement des rappels anonymes en argument dans les tests originaux par des références, avec les mêmes assertions.
 - Sept cas de test sur le JSON, la configuration et le thème. Les résultats d’exécution figurent dans [VALIDATION.md](VALIDATION.md).
+
+## Phase 1 — cycles de macros et validation des installateurs
+
+- Rejet des cycles directs et indirects de macros, y compris par alias et dans `init`. Les commandes ajoutées par une expansion cyclique sont retirées de la file.
+- Quatre cas de non-régression avec des macros inoffensives et un cas supplémentaire de protection de la configuration en cas d’erreur de lecture ou d’écriture.
+- Ajout d’un projet inoffensif généré par le script de test des installateurs Default et Uglify. Il vérifie la limite UTF-16 et l’identité des fichiers reconstruits.

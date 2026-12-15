@@ -87,3 +87,31 @@ test "invalid theme keeps default colors and does not save", function()
     expect(theme.colors.text).toBe("#000")
     expect(configManager.writes).toBe(0)
 end function
+
+test "configuration read and write errors preserve user data", function()
+    state = {"content": "{""user"":""original""}", "readFailure": true, "writeFailure": false, "writes": 0}
+    file = {}
+    file.content = function()
+        if state.readFailure then return Error.New("Read denied")
+        return state.content
+    end function
+    file.setContent = function(content)
+        state.writes = state.writes + 1
+        if state.writeFailure then return Error.New("Write denied")
+        state.content = content
+    end function
+    manager = ConfigManager.New()
+    manager.getConfigFile = function()
+        return file
+    end function
+    expect(manager.init() isa Error).toBe(true)
+    expect(manager.saveConfig({"user": "new"}) isa Error).toBe(true)
+    expect(state.writes).toBe(0)
+    state.readFailure = false
+    expect(manager.init()).toBe(null)
+    state.writeFailure = true
+    expect(manager.saveConfig({"user": "new"}) isa Error).toBe(true)
+    expect(state.writes).toBe(1)
+    expect(state.content).toBe("{""user"":""original""}")
+    expect(manager.config.user).toBe("original")
+end function

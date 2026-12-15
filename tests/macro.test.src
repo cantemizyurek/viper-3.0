@@ -1,0 +1,51 @@
+newMacroTestManager = function(fixtures)
+    commands = CommandManager.New()
+    commands.commands["example"] = {"name": "example"}
+    macros = MacroManager.New()
+    macros.getMacro = function(name)
+        return fixtures[name]
+    end function
+    mediator = new ExtensionMediator
+    mediator.extensions = {}
+    mediator.addExtension("commandManager", commands)
+    mediator.addExtension("macroManager", macros)
+    return commands
+end function
+
+test "macros", function()
+    test "direct macro cycle discards only commands from the failed expansion", function()
+        manager = newMacroTestManager({"loop": "example discarded" + char(10) + "@loop"})
+        manager.executeCommand("example kept")
+        manager.executeCommand("@loop")
+        expect(manager.queue.len).toBe(2)
+        expect(manager.queue[0][1]).toBe("kept")
+        expect(manager.queue[1] isa Error).toBe(true)
+        expect(manager.queue[1].message).toBe("Recursive macro: loop -> loop")
+    end function
+
+    test "indirect macro cycle is rejected through an alias", function()
+        manager = newMacroTestManager({"first": "@second", "second": "example discarded" + char(10) + "back"})
+        manager.addAlias("back", "@first")
+        manager.executeCommand("@first")
+        expect(manager.queue.len).toBe(1)
+        expect(manager.queue[0] isa Error).toBe(true)
+        expect(manager.queue[0].message).toBe("Recursive macro: first -> second -> first")
+    end function
+
+    test "a macro can call the same child on separate paths", function()
+        manager = newMacroTestManager({"start": "@child" + char(10) + "@child", "child": "example kept"})
+        manager.executeCommand("@start")
+        expect(manager.queue.len).toBe(2)
+        expect(manager.queue[0][1]).toBe("kept")
+        expect(manager.queue[1][1]).toBe("kept")
+    end function
+
+    test "startup macro returns a cycle error without queuing partial commands", function()
+        manager = newMacroTestManager({"init": "example discarded" + char(10) + "@init"})
+        macroManager = manager.mediator.getExtension("macroManager")
+        result = macroManager.init()
+        expect(result isa MacroCycleError).toBe(true)
+        expect(result.message).toBe("Recursive macro: init -> init")
+        expect(manager.queue.len).toBe(0)
+    end function
+end function

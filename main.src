@@ -80,7 +80,8 @@ init = function()
     viperUi.currentLibs(listCurrentLibs)
 
     macroManager = extensionMediator.getExtension("macroManager")
-    macros = macroManager.init()
+    macroResult = macroManager.init()
+    if macroResult isa MacroCycleError then print(macroResult.message)
 
     configManager = extensionMediator.getExtension("configManager")
     configResult = configManager.init()
