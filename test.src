@@ -16,3 +16,9 @@ import_code("./managers/session/session-manager.src")
 test "stability", function()
     import_code("./tests/stability.test.src")
 end function
+
+import_code("./managers/config/config-manager.src")
+import_code("./managers/theme/theme-manager.src")
+test "configuration", function()
+    import_code("./tests/config.test.src")
+end function

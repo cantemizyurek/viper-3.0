@@ -41,6 +41,9 @@ test "history keeps most recent entries", function()
     expect(manager.history.len).toBe(2)
     expect(manager.history[0]).toBe("third")
     expect(manager.history[1]).toBe("second")
+    manager.historyLimit = -1
+    manager.recordHistory("discarded")
+    expect(manager.history.len).toBe(0)
 end function
 
 test "session deletion protects active sessions and removes old references", function()
@@ -55,8 +58,20 @@ test "session deletion protects active sessions and removes old references", fun
     expect(manager.removeSession(-1) isa Error).toBe(true)
     expect(manager.removeSession(0) isa Error).toBe(true)
     expect(manager.removeSession(2) isa Error).toBe(true)
+    expect(manager.removeSession(1, 0) isa Error).toBe(true)
+    expect(manager.removeSession(1.5) isa Error).toBe(true)
+    expect(manager.removeSession(1, 2) isa Error).toBe(true)
+    expect(manager.sessions.len).toBe(3)
+    expect(manager.sessionChain.len).toBe(3)
     manager.removeSession(1)
     expect(manager.sessions.len).toBe(2)
     expect(manager.sessionChain.len).toBe(2)
     expect(manager.currentSession.id).toBe(2)
+
+    last = {"id": 3}
+    manager.sessions = [pivot, current, other, last]
+    manager.sessionChain = [pivot, other, last, other, current]
+    manager.removeSession(2, 10)
+    expect(manager.sessions).toBe([pivot, current])
+    expect(manager.sessionChain).toBe([pivot, current])
 end function

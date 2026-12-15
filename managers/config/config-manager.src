@@ -5,25 +5,33 @@ ConfigManager = {}
 ConfigManager.mediator = null
 ConfigManager.config = null
 ConfigManager.saveConfig = function (config)
-    self.config = self.config + config
-    self.saveConfigToFile()
-end function
-ConfigManager.saveConfigToFile = function ()
+    if self.config == null then return Error.New("Viper configuration is unavailable for saving")
     file = self.getConfigFile()
     if file isa Error then return file
+    onDisk = self.readConfig(file)
+    if onDisk isa Error then return onDisk
 
-    file.setContent(toJSON(self.config))
+    updated = onDisk + config
+    result = file.setContent(toJSON(updated))
+    if result isa Error then return Error.New("Could not save viper-config.json")
+    self.config = updated
 end function
 ConfigManager.init = function ()
+    self.config = null
     file = self.getConfigFile()
     if file isa Error then return file
+    config = self.readConfig(file)
+    if config isa Error then return config
+    self.config = config
+end function
 
-    config = file.content()
-    if config == "" then
-        file.setContent("{}")
-        config = file.content()
-    end if
-    self.config = parse(config)
+ConfigManager.readConfig = function (file)
+    content = file.content()
+    if content isa Error then return Error.New("Could not read viper-config.json")
+    config = parse(content)
+    if config isa Error then return Error.New("viper-config.json: " + config.message)
+    if typeof(config) != "map" then return Error.New("viper-config.json must contain a JSON object")
+    return config
 end function
 ConfigManager.getConfigFile = function ()
     sessionManager = self.mediator.getExtension("sessionManager")
@@ -41,9 +49,12 @@ ConfigManager.getConfigFile = function ()
 
     file = handler.getFile(folder.path() + "/viper-config.json")
     if file isa Error then 
-        handler.createFile(folder.path() + "/viper-config.json")
+        created = handler.createFile(folder.path() + "/viper-config.json")
+        if created isa Error then return Error.New("Could not create viper-config.json")
         file = handler.getFile(folder.path() + "/viper-config.json")
-        if file isa Error then return Error.New("Could not create config file")
+        if file isa Error then return Error.New("Could not open viper-config.json")
+        result = file.setContent("{}")
+        if result isa Error then return Error.New("Could not initialize viper-config.json")
     end if
     return file
 end function

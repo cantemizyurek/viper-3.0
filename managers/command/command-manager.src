@@ -64,7 +64,7 @@ CommandManager.tick = function()
 end function
 CommandManager.recordHistory = function(command)
     self.history.insert(0, command)
-    while self.history.len > self.historyLimit
+    while self.history.len > 0 and self.history.len > self.historyLimit
         self.history.pop()
     end while
 end function

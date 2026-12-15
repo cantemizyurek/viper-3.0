@@ -628,15 +628,7 @@ commandManager.registerCommand(Command.New({
 
 delTargetCommandHandler = function(params, extensionMediator)
     sessionManager = extensionMediator.getExtension("sessionManager")
-    sessions = sessionManager.sessions
-    sessionIndex = params.sessionIndex
-    count = params.count
-
-    for i in range(sessionIndex, sessionIndex + count - 1)
-        if i >= sessions.len then break
-        session = sessionManager.removeSession(sessionIndex)
-        if session isa Error then return session
-    end for
+    return sessionManager.removeSession(params.sessionIndex, params.count)
 end function
 commandManager.registerCommand(Command.New({
     "name": "deltarget",

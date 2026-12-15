@@ -1,19 +1,17 @@
-# Viper Custom — audit de stabilité, première série
+# Viper Custom — audit de stabilité
 
-Base : `abd97b2403198541c1cb3198865e4dd495882cce`. Branche expérimentale, sans publication officielle.
+La phase 1 a été revue sur `custom/phase-1-stability` à partir de `05fba0553faacc7a29a0cabe622a7fb452ca6152`. La comparaison utilise la base `abd97b2403198541c1cb3198865e4dd495882cce`.
 
-## Constats et corrections
-- CommandManager : récursion directe et indirecte des alias, profondeur limitée à 32 ; saisies vides et fins CR ignorées ; historique borné à 200 entrées par défaut (propriété historyLimit).
-- commands.src : rejet des index négatifs de l'historique avant décalage ; propagation de l'erreur de suppression d'une session.
-- SessionManager : rejet des index hors limites ; protection de la session pivot et de la session active ; nettoyage de la chaîne de navigation après suppression.
-- Les lignes vides des macros passent par le même gestionnaire de commandes.
-- Les 52 déclarations de commandes ont été comparées statiquement avant/après, noms et ordre identiques. Les imports de production n'ont pas changé.
+## Correctifs et constats
 
-## À traiter ensuite
-- Analyseur JSON : entrées malformées, index hors limites et absence de progression ; validation des types de configuration. Ne pas écraser les données invalides.
-- Cycles de macros, diagnostics de démarrage, affichage local/distant et validation des paramètres ordinaires.
-- Couverture supplémentaire des index d'historique, des sessions et des configurations.
-- Audit intégral de tous les modules non réalisé ; les fonctions spécifiques de jeu liées aux actions offensives restent inchangées.
+- **Tests originaux.** Greybel-RS rejetait les rappels anonymes déclarés directement dans les arguments. Les rappels sont désormais déclarés dans des variables et transmis par référence. Les assertions sont conservées.
 
-## Validation
-Six tests de régression GreyScript ajoutés au point d'entrée test.src. Ils n'ont pas été exécutés dans cet environnement : Cargo et le simulateur ne sont pas disponibles, et l'accès Git direct est bloqué. La comparaison statique du registre ne vaut pas compilation. Voir VALIDATION.md. La documentation locale de référence indique le jeu 0.9.7442 ; validation réelle à faire avec 0.9.7445 BETA.
+- **Registre des commandes.** La base et la branche déclarent chacune 53 noms distincts, dans le même ordre. Le décompte de 52 indiqué dans le premier audit était erroné.
+- **Alias et saisie.** Le parcours des alias détecte la récursion directe et indirecte et borne les expansions à 32. Les saisies vides sont ignorées. La protection des alias s’applique à une seule chaîne d’expansion.
+- **Historique.** La commande d’historique rejette un index négatif avant le décalage. Le gestionnaire conserve les entrées récentes et arrête l’élagage dès que la liste est vide, même si sa limite a été réglée à une valeur négative.
+- **Sessions.** La suppression unitaire et par lot contrôle les bornes et nettoie la chaîne de navigation. Le lot est validé avant toute suppression pour éviter une modification partielle en présence de la session pivot ou active. Les index fractionnaires et les quantités non entières ou inférieures à un sont rejetés.
+- **JSON.** L’ancien analyseur pouvait accéder à la fin de chaîne au-delà de ses bornes et rester bloqué sur une valeur de liste qui n’avançait pas. Il signale maintenant les erreurs avec leur position sans inclure le contenu du fichier. Il vérifie les séparateurs, la fin de l’entrée, les nombres, les chaînes et la profondeur d’imbrication. Les échappements Unicode par substituts sont rejetés avec un diagnostic, car `char` dans le moteur GreyScript utilisé ne les représente pas.
+- **Configuration et démarrage.** La configuration exige un objet JSON et une lecture valide avant l’écriture. Une configuration illisible ou invalide reste préservée. Le thème exige un objet dont les valeurs sont des chaînes et conserve ses couleurs par défaut en cas d’erreur. Le démarrage affiche un diagnostic pour la configuration ou le thème.
+- **Macros.** Le parcours statique montre que les appels imbriqués repassent par le gestionnaire de commandes avec une nouvelle chaîne d’alias. Les cycles entre macros restent donc possibles. Le démarrage ignore par ailleurs le résultat de la macro `init`. Ces deux constats restent ouverts.
+
+Les résultats d’exécution et les vérifications hors périmètre figurent dans [VALIDATION.md](VALIDATION.md).
