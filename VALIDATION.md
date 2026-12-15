@@ -29,4 +29,27 @@ Le registre conserve les 53 blocs d’enregistrement de la base, dans le même o
 
 Les quatre installateurs de chaque mode ont aussi été exécutés dans le simulateur, avec un monde distinct par mode. Dans les deux cas, le dernier installateur a annoncé la réussite d’Auto Compile dans `/root`.
 
-Les exécutables et installateurs de production de Viper, ainsi que son démarrage complet dans Grey Hack 0.9.7445 BETA, restent hors de ce périmètre.
+Les exécutables et installateurs de production de Viper restent hors du périmètre des tests automatisés ci-dessus.
+
+## Validation manuelle dans Grey Hack — 15 décembre 2026
+
+Le joueur a indiqué avoir effectué un Build et lancé Viper depuis la branche corrigée après avoir constaté que ses premiers essais utilisaient par erreur `main`. Référence de la branche au moment des essais : `9d1052fca92acf43576e97bf7e6c5ebdd841bf29` (SHA local non communiqué). Les neuf résultats suivants sont déclarés réussis par le joueur ; ils n'ont pas été réexécutés indépendamment.
+
+| Test | Résultat déclaré |
+| --- | --- |
+| Démarrage de Viper | Réussi |
+| Commande vide | Réussi |
+| Alias normal | Réussi |
+| Alias récursif direct | Réussi |
+| Alias récursif indirect | Réussi |
+| Historique : index négatif | Réussi |
+| Historique : index inexistant | Réussi |
+| Protection de la session principale | Réussi |
+| Suppression d'une session inexistante | Réussi |
+
+### Limites et contrôle restant
+
+- Les macros, la configuration et le thème disposent de tests simulés, mais leur validation manuelle dans Grey Hack reste à effectuer. Utiliser une instance de test et sauvegarder les données utilisateur avant tout essai de configuration invalide.
+- Les installateurs de production de Viper n'ont pas fait l'objet de la comparaison automatisée octet par octet ; celle-ci concerne uniquement le projet inoffensif décrit plus haut.
+- Le nouveau libellé de version `3.1.7-custom.1` est une modification d'affichage postérieure aux neuf essais ; son affichage reste à vérifier au prochain démarrage.
+- Ces résultats ne constituent pas une validation exhaustive des 53 commandes.

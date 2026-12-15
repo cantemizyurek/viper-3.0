@@ -22,3 +22,9 @@
 - Rejet des cycles directs et indirects de macros, y compris par alias et dans `init`. Les commandes ajoutées par une expansion cyclique sont retirées de la file.
 - Quatre cas de non-régression avec des macros inoffensives et un cas supplémentaire de protection de la configuration en cas d’erreur de lecture ou d’écriture.
 - Ajout d’un projet inoffensif généré par le script de test des installateurs Default et Uglify. Il vérifie la limite UTF-16 et l’identité des fichiers reconstruits.
+
+## 3.1.7-custom.1 — préparation de la fusion
+
+- Numéro de version distinct dans le bandeau de démarrage pour différencier le fork de la version originale.
+- Documentation des neuf essais manuels réussis dans Grey Hack, rapportés par le joueur le 15 décembre 2026.
+- Validation manuelle des macros, de la configuration et du thème encore à effectuer ; aucune revendication de validation exhaustive.
