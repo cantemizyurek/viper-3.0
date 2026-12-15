@@ -17,6 +17,10 @@ SessionManager.addSession = function (object, data)
     return session
 end function
 SessionManager.removeSession = function (sessionIndex)
+    if sessionIndex < 0 or sessionIndex >= self.sessions.len then return Error.New("Session index out of range")
+    removedSession = self.sessions[sessionIndex]
+    if removedSession == self.pivotSession then return Error.New("Cannot remove the pivot session")
+    if removedSession == self.currentSession then return Error.New("Switch to another session before removing this one")
     i = 0
     handleFilterSession = function (s)
         oldI = i
@@ -24,6 +28,10 @@ SessionManager.removeSession = function (sessionIndex)
         return oldI != sessionIndex
     end function
     self.sessions = filter(self.sessions, @handleFilterSession)
+    keepSession = function (s)
+        return s != removedSession
+    end function
+    self.sessionChain = filter(self.sessionChain, @keepSession)
 end function
 SessionManager.setCurrentSession = function (sessionIndex)
     if hasIndex(self.sessions, sessionIndex) then

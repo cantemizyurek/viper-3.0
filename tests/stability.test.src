@@ -1,0 +1,62 @@
+test "blank commands do not queue errors", function()
+    manager = CommandManager.New()
+    manager.executeCommand("")
+    manager.executeCommand("   ")
+    manager.executeCommand(char(9) + char(13))
+    expect(manager.queue.len).toBe(0)
+end function
+
+test "recursive alias is rejected", function()
+    manager = CommandManager.New()
+    manager.addAlias("a", "a")
+    manager.executeCommand("a")
+    expect(manager.queue.len).toBe(1)
+    expect(manager.queue[0] isa Error).toBe(true)
+end function
+
+test "indirect alias cycle is rejected", function()
+    manager = CommandManager.New()
+    manager.addAlias("a", "b")
+    manager.addAlias("b", "a")
+    manager.executeCommand("a")
+    expect(manager.queue.len).toBe(1)
+    expect(manager.queue[0] isa Error).toBe(true)
+end function
+
+test "ordinary alias still resolves", function()
+    manager = CommandManager.New()
+    manager.commands["example"] = {"name": "example"}
+    manager.addAlias("a", "example")
+    manager.executeCommand("a")
+    expect(manager.queue.len).toBe(1)
+    expect(manager.queue[0][0].name).toBe("example")
+end function
+
+test "history keeps most recent entries", function()
+    manager = CommandManager.New()
+    manager.historyLimit = 2
+    manager.recordHistory("first")
+    manager.recordHistory("second")
+    manager.recordHistory("third")
+    expect(manager.history.len).toBe(2)
+    expect(manager.history[0]).toBe("third")
+    expect(manager.history[1]).toBe("second")
+end function
+
+test "session deletion protects active sessions and removes old references", function()
+    manager = SessionManager.New()
+    pivot = {"id": 0}
+    other = {"id": 1}
+    current = {"id": 2}
+    manager.sessions = [pivot, other, current]
+    manager.pivotSession = pivot
+    manager.currentSession = current
+    manager.sessionChain = [pivot, other, current]
+    expect(manager.removeSession(-1) isa Error).toBe(true)
+    expect(manager.removeSession(0) isa Error).toBe(true)
+    expect(manager.removeSession(2) isa Error).toBe(true)
+    manager.removeSession(1)
+    expect(manager.sessions.len).toBe(2)
+    expect(manager.sessionChain.len).toBe(2)
+    expect(manager.currentSession.id).toBe(2)
+end function
