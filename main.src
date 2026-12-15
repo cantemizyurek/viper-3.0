@@ -80,13 +80,18 @@ init = function()
     viperUi.currentLibs(listCurrentLibs)
 
     macroManager = extensionMediator.getExtension("macroManager")
-    macros = macroManager.init()
+    macroResult = macroManager.init()
+    if macroResult isa MacroCycleError then print(macroResult.message)
 
     configManager = extensionMediator.getExtension("configManager")
-    configManager.init()
-
-    themeManager = extensionMediator.getExtension("themeManager")
-    themeManager.init()
+    configResult = configManager.init()
+    if configResult isa Error then
+        print("Configuration: " + configResult.message)
+    else
+        themeManager = extensionMediator.getExtension("themeManager")
+        themeResult = themeManager.init()
+        if themeResult isa Error then print("Theme: " + themeResult.message)
+    end if
 end function
 
 main = function()
