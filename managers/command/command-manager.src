@@ -7,27 +7,42 @@ CommandManager.aliases = {}
 CommandManager.mediator = null
 CommandManager.queue = []
 CommandManager.history = []
+CommandManager.historyLimit = 200
 CommandManager.getCommand = function(command)
     if not(hasIndex(self.commands,command)) or self.commands[command] == null then return Error.New("There is no command with the name " + command)
     return self.commands[command]
 end function
-CommandManager.executeCommand = function(str)
-    macroManager = self.mediator.getExtension("macroManager")
-
+CommandManager.executeCommand = function(str, aliasTrail = null, macroTrail = null)
+    if str == null then return
+    if typeof(str) != "string" then return self.queue.push(Error.New("Invalid command text"))
+    if str.len > 0 and str[-1] == char(13) then str = str[0:-1]
+    while str.len > 0
+        if str[0] != " " and str[0] != char(9) then break
+        str = str[1:]
+    end while
+    if str == "" then return
+    if aliasTrail == null then aliasTrail = []
     command = str.split(" ")[0]
     args = slice(str.split(" "), 1).join(" ")
     if hasIndex(self.aliases,command) then
+        if aliasTrail.indexOf(command) != null then return self.queue.push(Error.New("Recursive alias: " + command))
+        if aliasTrail.len >= 32 then return self.queue.push(Error.New("Alias expansion limit reached"))
+        aliasTrail.push(command)
         alias = self.aliases[command]
         command = alias.split(" ")[0]
         newArgs = slice(alias.split(" "), 1)
         if newArgs.len() > 0 then newArgs = newArgs.join(" ") + " "
         if newArgs.len() == 0 then newArgs = ""
         args = newArgs + args
-        return self.executeCommand(command + " " + args)
+        return self.executeCommand(command + " " + args, aliasTrail, macroTrail)
     end if
     if command.indexOf("@") == 0 then
-        result = macroManager.runMacro(slice(command, 1))
-        if result isa Error then self.queue.push(result)
+        macroManager = self.mediator.getExtension("macroManager")
+        result = macroManager.runMacro(slice(command, 1), macroTrail)
+        if result isa Error then
+            if macroTrail != null and result isa MacroCycleError then return result
+            self.queue.push(result)
+        end if
         return
     end if
     if not(hasIndex(self.commands,command)) or self.commands[command] == null then return self.queue.push(Error.New("There is no command with the name " + command))
@@ -45,10 +60,16 @@ CommandManager.tick = function()
     if self.queue.len() == 0 then return
     command = self.queue.pull()
     if command isa Error then return command
-    self.history.insert(0, command)
+    self.recordHistory(command)
     hasPermissions = self.checkPermissions(command[0])
     if hasPermissions isa Error then return hasPermissions
     return command[0].execute(command[1], self.mediator)
+end function
+CommandManager.recordHistory = function(command)
+    self.history.insert(0, command)
+    while self.history.len > 0 and self.history.len > self.historyLimit
+        self.history.pop()
+    end while
 end function
 CommandManager.checkPermissions = function(command)
     sessionManager = self.mediator.getExtension("sessionManager")
@@ -103,5 +124,6 @@ CommandManager.New = function()
     result.aliases = {}
     result.queue = []
     result.history = []
+    result.historyLimit = 200
     return result
 end function

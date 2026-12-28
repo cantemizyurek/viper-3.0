@@ -1,0 +1,25 @@
+tableFormatPaddingTest = function()
+    expect(viperTablePad("abc", 3)).toBe("abc   ")
+    expect(viperTablePad("", 2)).toBe("  ")
+    expect(viperTablePad("abc", 0)).toBe("abc")
+    expect(viperTablePad("abc", -1)).toBe("abc")
+end function
+test "table padding", @tableFormatPaddingTest
+
+tableFormatRepeatTest = function()
+    expect(viperTableRepeat("-", 5)).toBe("-----")
+    expect(viperTableRepeat("-", 0)).toBe("")
+    expect(viperTableRepeat("-", -1)).toBe("")
+end function
+test "table separator", @tableFormatRepeatTest
+
+tableFormatParityTest = function()
+    for width in [2, 3, 10, 50, 100, 256]
+        oldValue = "example"
+        for i in range(0, width - 1)
+            oldValue = oldValue + " "
+        end for
+        expect(viperTablePad("example", width)).toBe(oldValue)
+    end for
+end function
+test "table padding matches legacy formatting", @tableFormatParityTest

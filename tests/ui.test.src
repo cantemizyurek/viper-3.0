@@ -1,0 +1,259 @@
+// Capture des balises avant leur interprétation par le terminal.
+uiTestLines = []
+uiTestPrint = function(line = "")
+    uiTestLines.push(line)
+end function
+
+newTestUi = function()
+    globals.uiTestLines = []
+    ui = new ViperUi
+    theme = ThemeManager.New()
+    mediator = new ExtensionMediator
+    mediator.extensions = {}
+    mediator.addExtension("themeManager", theme)
+    mediator.addExtension("viperUi", ui)
+    return ui
+end function
+
+uiHistoryTest = function()
+    ui = newTestUi()
+    originalPrint = @print
+    globals.print = @uiTestPrint
+    ui.history([[{"name": "abc"}, ""], [{"name": "123456789"}, "valeur"]])
+    theme = ui.mediator.getExtension("themeManager")
+    theme.colors = theme.colors + {"info": "#123456", "highlight": "#abcdef"}
+    ui.history([[{"name": "abc"}, ""]])
+    ui.history([])
+    globals.print = @originalPrint
+
+    expect(uiTestLines.len).toBe(9)
+    expect(uiTestLines[0]).toBe("<color=#c3201f>ID  </color><color=#c3201f>COMMAND    </color><color=#c3201f>ARGS    </color>")
+    expect(uiTestLines[1]).toBe("<color=#343434>--  </color><color=#343434>-------    </color><color=#343434>----    </color>")
+    expect(uiTestLines[2]).toBe("<color=#fffc33>1   </color><color=#058fab>123456789  </color><color=#343434>valeur  </color>")
+    expect(uiTestLines[3]).toBe("<color=#fffc33>0   </color><color=#058fab>abc        </color><color=#343434>        </color>")
+    expect(uiTestLines[4]).toBe("<color=#abcdef>ID  </color><color=#abcdef>COMMAND  </color><color=#abcdef>ARGS  </color>")
+    expect(uiTestLines[6]).toBe("<color=#fffc33>0   </color><color=#123456>abc      </color><color=#343434>      </color>")
+    expect(uiTestLines[7]).toBe(uiTestLines[4])
+    expect(uiTestLines[8]).toBe(uiTestLines[5])
+end function
+test "history layout, colors, theme change and empty table", @uiHistoryTest
+
+uiTableTest = function()
+    ui = newTestUi()
+    longName = "a" * 128
+    theme = ui.mediator.getExtension("themeManager")
+    paint = @theme.color(THEME_COLORS.SUCCESS)
+    originalPrint = @print
+    globals.print = @uiTestPrint
+    ui.displayTable(["x"], [{"x": {"text": "", "color": @paint}}, {"x": {"text": longName, "color": @paint}}])
+    globals.print = @originalPrint
+
+    expect(uiTestLines.len).toBe(4)
+    expect(uiTestLines[0]).toBe("<color=#c3201f>X" + (" " * 129) + "</color>")
+    expect(uiTestLines[1]).toBe("<color=#343434>-" + (" " * 129) + "</color>")
+    expect(uiTestLines[2]).toBe("<color=#0f0>" + (" " * 130) + "</color>")
+    expect(uiTestLines[3]).toBe("<color=#0f0>" + longName + "  </color>")
+end function
+test "one column with blank and long rows", @uiTableTest
+
+uiPreferencesTest = function()
+    ui = newTestUi()
+    config = parse("{""ui"":{""density"":""compact"",""help"":""cards"",""prompt"":""line""},""extra"":42}")
+    before = toJSON(config)
+    expect(ui.configure(config) isa Error).toBe(false)
+    expect(ui.columnGap).toBe(1)
+    expect(ui.helpLayout).toBe("cards")
+    expect(ui.promptLayout).toBe("line")
+    expect(toJSON(config)).toBe(before)
+    ui.configure({})
+    expect(ui.columnGap).toBe(2)
+    expect(ui.helpLayout).toBe("table")
+    expect(ui.promptLayout).toBe("classic")
+end function
+test "ui preferences round trip and reset", @uiPreferencesTest
+
+uiInvalidPreferencesTest = function()
+    ui = newTestUi()
+    for invalid in [null, [], 42, {"density": []}, {"density": "tiny"}, {"help": "invalid"}, {"density": "wide", "help": "cards", "prompt": null}]
+        expect(ui.configure({"ui": invalid}) isa Error).toBe(true)
+        expect(ui.columnGap).toBe(2)
+        expect(ui.helpLayout).toBe("table")
+        expect(ui.promptLayout).toBe("classic")
+    end for
+end function
+test "invalid ui preferences never apply partially", @uiInvalidPreferencesTest
+
+uiDensityTest = function()
+    ui = newTestUi()
+    originalPrint = @print
+    globals.print = @uiTestPrint
+    for density in ["compact", "wide"]
+        ui.configure({"ui": {"density": density}})
+        ui.history([[{"name": "abc"}, ""]])
+    end for
+    globals.print = @originalPrint
+    expect(uiTestLines.len).toBe(6)
+    expect(uiTestLines[0]).toBe("<color=#c3201f>ID </color><color=#c3201f>COMMAND </color><color=#c3201f>ARGS </color>")
+    expect(uiTestLines[1]).toBe("<color=#343434>-- </color><color=#343434>------- </color><color=#343434>---- </color>")
+    expect(uiTestLines[2]).toBe("<color=#fffc33>0  </color><color=#058fab>abc     </color><color=#343434>     </color>")
+    expect(uiTestLines[3]).toBe("<color=#c3201f>ID   </color><color=#c3201f>COMMAND   </color><color=#c3201f>ARGS   </color>")
+    expect(uiTestLines[5]).toBe("<color=#fffc33>0    </color><color=#058fab>abc       </color><color=#343434>       </color>")
+end function
+test "compact and wide tables preserve alignment", @uiDensityTest
+
+uiCardsTest = function()
+    ui = newTestUi()
+    commands = [
+        {"name": "demo", "description": "Exemple", "hasPermissions": true, "parameters": [{"name": "nom", "type": "string", "required": true}]},
+        {"name": "autre", "description": "Suite", "hasPermissions": false, "parameters": []}
+    ]
+    originalPrint = @print
+    globals.print = @uiTestPrint
+    ui.help(commands)
+    ui.configure({"ui": {"help": "cards"}})
+    ui.help(commands)
+    globals.print = @originalPrint
+    expect(uiTestLines.len).toBe(10)
+    expect(uiTestLines[0]).toBe("<color=#c3201f>COMMAND  </color><color=#c3201f>ARGUMENTS  </color><color=#c3201f>DESCRIPTION  </color>")
+    expect(uiTestLines[4]).toBe("<color=#0f0>demo</color> <color=#058fab>[nom] </color>")
+    expect(uiTestLines[5]).toBe("  <color=#fff>Exemple</color>")
+    expect(uiTestLines[6]).toBe("")
+    expect(uiTestLines[7]).toBe("<color=#c3201f>autre</color>")
+    expect(uiTestLines[8]).toBe("  <color=#fff>Suite</color>")
+end function
+test "help cards preserve order, arguments and colors", @uiCardsTest
+
+uiLineTest = function()
+    ui = newTestUi()
+    session = {"handler": {"user": "test", "name": "demo", "path": "/exemple", "type": "shell"}, "data": {"ip": {"public": "A", "local": "B"}}}
+    classic = ui.displaySession(session)
+    expect(classic.indexOf("<pos=4.95>") != null).toBe(true)
+    ui.configure({"ui": {"prompt": "line"}})
+    theme = ui.mediator.getExtension("themeManager")
+    theme.colors = theme.colors + {"info": "#abcdef"}
+    expect(ui.displaySession(session)).toBe("<color=#abcdef>test@demo</color> [A] [B] <color=#fff>/exemple</color> (<color=#0f0>shell</color>) $ ")
+    ui.configure({})
+    expect(ui.displaySession(session)).toBe(classic)
+end function
+test "single line prompt preserves fields and honors theme", @uiLineTest
+
+
+uiFrenchLabelsTest = function()
+    ui = newTestUi()
+    expect(ui.configure({"ui": {"language": "fr"}}) isa Error).toBe(false)
+    expect(ui.label("owner")).toBe("propriétaire")
+    expect(ui.label("unknown")).toBe("unknown")
+    originalPrint = @print
+    globals.print = @uiTestPrint
+    ui.history([[{"name": "abc"}, ""]])
+    globals.print = @originalPrint
+    expect(uiTestLines[0]).toBe("<color=#c3201f>ID  </color><color=#c3201f>COMMANDE  </color><color=#c3201f>ARGUMENTS  </color>")
+    expect(uiTestLines[1]).toBe("<color=#343434>--  </color><color=#343434>--------  </color><color=#343434>---------  </color>")
+    expect(uiTestLines[2]).toBe("<color=#fffc33>0   </color><color=#058fab>abc       </color><color=#343434>           </color>")
+    ui.configure({})
+    expect(ui.language).toBe("en")
+    expect(ui.label("owner")).toBe("owner")
+end function
+test "French table headers and default language reset", @uiFrenchLabelsTest
+
+uiInvalidLanguageTest = function()
+    ui = newTestUi()
+    ui.configure({"ui": {"language": "fr", "density": "compact"}})
+    for invalid in [null, [], 42, "xx"]
+        expect(ui.configure({"ui": {"language": invalid, "density": "wide"}}) isa Error).toBe(true)
+        expect(ui.language).toBe("fr")
+        expect(ui.columnGap).toBe(1)
+    end for
+end function
+test "invalid language does not apply preferences partially", @uiInvalidLanguageTest
+
+uiAccentTest = function()
+    ui = newTestUi()
+    theme = ui.mediator.getExtension("themeManager")
+    paint = @theme.color("text")
+    row = {"owner": {"text": "Élodie", "color": @paint}, "state": {"text": "prêt", "color": @paint}}
+    originalPrint = @print
+    globals.print = @uiTestPrint
+    for density in ["compact", "normal", "wide"]
+        ui.configure({"ui": {"language": "fr", "density": density}})
+        ui.displayTable(["owner", "state"], [row])
+    end for
+    ui.history([])
+    globals.print = @originalPrint
+    for gap in [1, 2, 3]
+        i = (gap - 1) * 3
+        pad = " " * gap
+        expect(uiTestLines[i]).toBe("<color=#c3201f>PROPRIÉTAIRE" + pad + "</color><color=#c3201f>ÉTAT" + pad + "</color>")
+        expect(uiTestLines[i+1]).toBe("<color=#343434>------------" + pad + "</color><color=#343434>----" + pad + "</color>")
+        expect(uiTestLines[i+2]).toBe("<color=#fff>Élodie      " + pad + "</color><color=#fff>prêt" + pad + "</color>")
+    end for
+    expect(uiTestLines[11]).toBe("<color=#fff>Aucun élément à afficher.</color>")
+end function
+test "accented labels and cells align at all densities", @uiAccentTest
+
+uiPresetTest = function()
+    ui = newTestUi()
+    theme = ui.mediator.getExtension("themeManager")
+    manager = {"config": {"theme": {"text": "#123456"}, "extra": 42}, "writes": 0}
+    manager.saveConfig = function(config)
+        self.writes = self.writes + 1
+    end function
+    ui.mediator.extensions.configManager = manager
+    session = {"handler": {"user": "test", "name": "demo", "path": "/test", "type": "shell"}, "data": {"ip": {"public": "A", "local": "B"}}}
+    classic = ui.displaySession(session)
+    for preset in ["dark", "cyber", "high-contrast"]
+        manager.config.ui = {"preset": preset}
+        before = toJSON(manager.config)
+        expect(ui.configure(manager.config) isa Error).toBe(false)
+        expect(theme.init(ui.preset) isa Error).toBe(false)
+        expect(theme.colors.text).toBe(ThemeManager.presets[preset].text)
+        expect(ui.displaySession(session).indexOf(theme.colors.highlight) != null).toBe(true)
+        expect(toJSON(manager.config)).toBe(before)
+        ui.configure({"ui": {"preset": preset, "prompt": "line"}})
+        expect(ui.displaySession(session).indexOf(theme.colors.info) != null).toBe(true)
+    end for
+    ui.configure({"ui": {"preset": "classic"}})
+    theme.init(ui.preset)
+    expect(theme.colors.text).toBe("#123456")
+    expect(theme.colors.highlight).toBe("#c3201f")
+    expect(ui.displaySession(session)).toBe(classic)
+    manager.config = {"theme": {"text": 1}}
+    expect(theme.init("dark") isa Error).toBe(true)
+    expect(theme.colors.text).toBe("#123456")
+    manager.config = {}
+    theme.init("dark")
+    expect(manager.writes).toBe(0)
+end function
+test "presets preserve stored colors and classic prompt", @uiPresetTest
+
+uiPresetInvalidTest = function()
+    ui = newTestUi()
+    ui.configure({"ui": {"preset": "cyber"}})
+    for invalid in [null, [], 42, "unknown"]
+        expect(ui.configure({"ui": {"preset": invalid, "language": "fr"}}) isa Error).toBe(true)
+        expect(ui.preset).toBe("cyber")
+        expect(ui.language).toBe("en")
+    end for
+    ui.configure({})
+    expect(ui.preset).toBe("classic")
+end function
+test "invalid presets never apply partially", @uiPresetInvalidTest
+
+uiFrenchHelpTest = function()
+    ui = newTestUi()
+    command = {"name": "demo", "description": "Original", "hasPermissions": true, "parameters": [{"name": "file", "type": "string", "required": true}]}
+    originalPrint = @print
+    globals.print = @uiTestPrint
+    ui.configure({"ui": {"language": "fr"}})
+    ui.helpSingle(command)
+    ui.help([command])
+    ui.configure({"ui": {"language": "fr", "help": "cards"}})
+    ui.help([command])
+    globals.print = @originalPrint
+    expect(uiTestLines[0]).toBe("<color=#c3201f>Commande : </color><color=#0f0>demo [file] </color>")
+    expect(uiTestLines[1]).toBe("<color=#c3201f>Description : </color><color=#fff>Original</color>")
+    expect(uiTestLines[3]).toBe("<color=#c3201f>COMMANDE  </color><color=#c3201f>ARGUMENTS  </color><color=#c3201f>DESCRIPTION  </color>")
+    expect(uiTestLines[6]).toBe("<color=#0f0>demo</color> <color=#058fab>[file] </color>")
+    expect(uiTestLines[7]).toBe("  <color=#fff>Original</color>")
+end function
+test "French help preserves command syntax and descriptions", @uiFrenchHelpTest

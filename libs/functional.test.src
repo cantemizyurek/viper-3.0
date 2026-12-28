@@ -1,17 +1,19 @@
 test "map", function()
     a = [1, 2, 3]
-    b = map(a, function (x)
+    callback = function (x)
         return x * 2
-    end function)
+    end function
+    b = map(a, @callback)
 
     expect(b).toBe([2, 4, 6])
 end function
 
 test "filter", function()
     a = [1, 2, 3, 4, 5, 6]
-    b = filter(a, function (x)
+    callback = function (x)
         return x % 2 == 0
-    end function)
+    end function
+    b = filter(a, @callback)
 
     expect(b).toBe([2, 4, 6])
 end function
@@ -19,18 +21,20 @@ end function
 test "reduce", function()
     test "reduce without initial value", function()
         a = [1, 2, 3, 4, 5, 6]
-        b = reduce(a, function (x, y)
+        callback = function (x, y)
             return x + y
-        end function)
+        end function
+        b = reduce(a, @callback)
 
         expect(b).toBe(21)
     end function
 
     test "reduce with initial value", function()
         a = [1, 2, 3, 4, 5, 6]
-        b = reduce(a, function (x, y)
+        callback = function (x, y)
             return x + y
-        end function, 10)
+        end function
+        b = reduce(a, @callback, 10)
 
         expect(b).toBe(31)
     end function
@@ -38,30 +42,34 @@ end function
 
 test "find", function()
     a = [1, 2, 3, 4, 5, 6]
-    b = find(a, function (x)
+    callback = function (x)
         return x == 3
-    end function)
+    end function
+    b = find(a, @callback)
 
     expect(b).toBe(3)
 
-    b = find(a, function (x)
+    callback = function (x)
         return x == 7
-    end function)
+    end function
+    b = find(a, @callback)
 
     expect(b).toBe(null)
 end function
 
 test "every", function()
     a = [1, 2, 3, 4, 5, 6]
-    b = every(a, function (x)
+    callback = function (x)
         return x < 7
-    end function)
+    end function
+    b = every(a, @callback)
 
     expect(b).toBe(true)
 
-    b = every(a, function (x)
+    callback = function (x)
         return x < 6
-    end function)
+    end function
+    b = every(a, @callback)
 
     expect(b).toBe(false)
 end function

@@ -628,15 +628,7 @@ commandManager.registerCommand(Command.New({
 
 delTargetCommandHandler = function(params, extensionMediator)
     sessionManager = extensionMediator.getExtension("sessionManager")
-    sessions = sessionManager.sessions
-    sessionIndex = params.sessionIndex
-    count = params.count
-
-    for i in range(sessionIndex, sessionIndex + count - 1)
-        if i >= sessions.len then break
-        session = sessionManager.removeSession(sessionIndex)
-        if session isa Error then break
-    end for
+    return sessionManager.removeSession(params.sessionIndex, params.count)
 end function
 commandManager.registerCommand(Command.New({
     "name": "deltarget",
@@ -1460,8 +1452,9 @@ historyCommandHandler = function(params, extensionMediator)
     id = params.id
 
     if id != null then
+        if id < 0 then return Error.New("Invalid id")
         id = id + 1
-        if commandManager.len < 0 or id >= commandManager.history.len then return Error.New("Invalid id")
+        if id >= commandManager.history.len then return Error.New("Invalid id")
         command = commandManager.history[id]
         print "will execute: " + command[0].name + " " + command[1] + " " + params.newParams
         commandManager.executeCommand(command[0].name + " " + command[1] + " " + params.newParams)

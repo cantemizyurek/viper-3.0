@@ -1,3 +1,5 @@
+import_code("../../libs/error.src")
+
 color = function(hex)
     result = function(str)
         return "<color=" + hex + ">" + str + "</color>"
@@ -28,6 +30,24 @@ ThemeManager.colors = {
     "danger": "#c3201f",
     "error": "#c3201f",
 }
+// Temporary palettes. Never persist these over the user's top-level theme.
+ThemeManager.presets = {
+    "dark": {
+        "highlight": "#a5b4fc", "text": "#e2e8f0", "secondary": "#94a3b8",
+        "warning": "#fcd34d", "info": "#7dd3fc", "success": "#86efac",
+        "danger": "#fda4af", "error": "#ff9090"
+    },
+    "cyber": {
+        "highlight": "#ff80ed", "text": "#e0faff", "secondary": "#a799ff",
+        "warning": "#ffe761", "info": "#00edff", "success": "#42ffac",
+        "danger": "#ff8199", "error": "#ff7788"
+    },
+    "high-contrast": {
+        "highlight": "#ffff00", "text": "#ffffff", "secondary": "#dddddd",
+        "warning": "#ffda80", "info": "#00ffff", "success": "#80ff80",
+        "danger": "#ffb3bb", "error": "#ffaaaa"
+    }
+}
 ThemeManager.colorText = function(color, str)
     color = self.color(color)
     return color(str)
@@ -38,13 +58,23 @@ end function
 ThemeManager.setMediator = function (mediator)
     self.mediator = mediator
 end function
-ThemeManager.init = function()
+ThemeManager.init = function(preset = "classic")
     configManager = self.mediator.getExtension("configManager")
-    if not configManager.config.hasIndex("theme") then
-        configManager.saveConfig({"theme": self.colors})
+    configuredColors = {}
+    if configManager.config.hasIndex("theme") then
+        configuredColors = configManager.config.theme
+        if typeof(configuredColors) != "map" then return Error.New("viper-config.json: theme must be an object")
+        for entry in configuredColors
+            if typeof(entry.value) != "string" then return Error.New("viper-config.json: theme colors must be strings")
+        end for
     end if
-    self.colors = self.colors + configManager.config.theme
-    configManager.saveConfig({"theme": themeManager.colors})
+    if preset != "classic" then
+        if not ThemeManager.presets.hasIndex(preset) then return Error.New("Unknown theme preset")
+        self.colors = ThemeManager.colors + ThemeManager.presets[preset]
+    else
+        self.colors = ThemeManager.colors + configuredColors
+        if not configManager.config.hasIndex("theme") then return configManager.saveConfig({"theme": self.colors})
+    end if
 end function
 ThemeManager.New = function()
     result = new ThemeManager

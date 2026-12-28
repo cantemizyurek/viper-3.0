@@ -1,0 +1,10 @@
+// Helpers for terminal presentation only.
+viperTableRepeat = function (symbol, count)
+    if count <= 0 then return ""
+    return symbol * count
+end function
+
+viperTablePad = function (value, spaces)
+    if spaces <= 0 then return value
+    return value + (" " * spaces)
+end function

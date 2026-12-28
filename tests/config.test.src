@@ -1,0 +1,117 @@
+test "JSON parses nested values and consumes all input", function()
+    parsed = parse(" " + char(9) + "{""list"": [null, true, false, -1.25e+2], ""empty"": {}}" + char(13))
+    expect(typeof(parsed)).toBe("map")
+    expect(parsed["list"].len).toBe(4)
+    expect(parsed["list"][0]).toBe(null)
+    expect(parsed["list"][1]).toBe(true)
+    expect(parsed["list"][2]).toBe(false)
+    expect(parsed["list"][3]).toBe(-125)
+    expect(parsed.empty.len).toBe(0)
+    expect(parse("null")).toBe(null)
+end function
+
+test "JSON rejects incomplete containers, missing separators and invalid literals", function()
+    for input in ["", " ", "[", "[1", "[x]", "[1 2]", "[1,]", "{", "{""a""}", "{""a"":", "{""a"":1 ""b"":2}", "{""a"":1,}", "true false", "nullx", "tru"]
+        expect(parse(input) isa Error).toBe(true)
+    end for
+end function
+
+test "JSON rejects malformed numbers and string escapes", function()
+    for input in ["01", "1.", "1e", "1e+", "-", ".1", "+1", """", """\q""", """\u12""", """\u00xz""", """\uD800"""]
+        expect(parse(input) isa Error).toBe(true)
+    end for
+    expect(parse("""" + char(10) + """") isa Error).toBe(true)
+end function
+
+test "JSON decodes supported escapes and round-trips control characters", function()
+    value = char(1) + char(9) + char(10) + char(34) + char(92) + "/"
+    expect(parse(toJSON(value))).toBe(value)
+    expect(parse("""\u00E9\/""")).toBe(char(233) + "/")
+end function
+
+test "JSON bounds nested input", function()
+    expect(parse("[" * 70 + "0" + "]" * 70) isa Error).toBe(true)
+end function
+
+test "invalid configuration cannot be overwritten by a save", function()
+    state = {"content": "{", "writes": 0}
+    file = {}
+    file.content = function()
+        return state.content
+    end function
+    file.setContent = function(content)
+        state.writes = state.writes + 1
+        state.content = content
+    end function
+    manager = ConfigManager.New()
+    manager.getConfigFile = function()
+        return file
+    end function
+    expect(manager.init() isa Error).toBe(true)
+    expect(manager.saveConfig({"theme": {}}) isa Error).toBe(true)
+    expect(state.writes).toBe(0)
+    expect(state.content).toBe("{")
+    state.content = "[]"
+    expect(manager.init() isa Error).toBe(true)
+    expect(state.writes).toBe(0)
+    state.content = "{}"
+    expect(manager.init()).toBe(null)
+    state.content = "["
+    expect(manager.saveConfig({"theme": {}}) isa Error).toBe(true)
+    expect(state.writes).toBe(0)
+    expect(state.content).toBe("[")
+    state.content = "{}"
+    expect(manager.saveConfig({"theme": {"text": "#000"}})).toBe(null)
+    expect(state.writes).toBe(1)
+    expect(parse(state.content).theme.text).toBe("#000")
+end function
+
+test "invalid theme keeps default colors and does not save", function()
+    configManager = {"config": {"theme": {"text": 1}}, "writes": 0}
+    configManager.saveConfig = function(config)
+        self.writes = self.writes + 1
+    end function
+    mediator = {}
+    mediator.getExtension = function(name)
+        return configManager
+    end function
+    theme = ThemeManager.New()
+    theme.setMediator(mediator)
+    expect(theme.init() isa Error).toBe(true)
+    expect(theme.colors.text).toBe(ThemeManager.colors.text)
+    expect(configManager.writes).toBe(0)
+    configManager.config.theme = []
+    expect(theme.init() isa Error).toBe(true)
+    configManager.config.theme = {"text": "#000"}
+    expect(theme.init()).toBe(null)
+    expect(theme.colors.text).toBe("#000")
+    expect(configManager.writes).toBe(0)
+end function
+
+test "configuration read and write errors preserve user data", function()
+    state = {"content": "{""user"":""original""}", "readFailure": true, "writeFailure": false, "writes": 0}
+    file = {}
+    file.content = function()
+        if state.readFailure then return Error.New("Read denied")
+        return state.content
+    end function
+    file.setContent = function(content)
+        state.writes = state.writes + 1
+        if state.writeFailure then return Error.New("Write denied")
+        state.content = content
+    end function
+    manager = ConfigManager.New()
+    manager.getConfigFile = function()
+        return file
+    end function
+    expect(manager.init() isa Error).toBe(true)
+    expect(manager.saveConfig({"user": "new"}) isa Error).toBe(true)
+    expect(state.writes).toBe(0)
+    state.readFailure = false
+    expect(manager.init()).toBe(null)
+    state.writeFailure = true
+    expect(manager.saveConfig({"user": "new"}) isa Error).toBe(true)
+    expect(state.writes).toBe(1)
+    expect(state.content).toBe("{""user"":""original""}")
+    expect(manager.config.user).toBe("original")
+end function

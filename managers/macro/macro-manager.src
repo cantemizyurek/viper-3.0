@@ -1,18 +1,29 @@
 import_code("../../libs/error.src")
 
+MacroCycleError = new Error
+
 MacroManager = {}
 MacroManager.mediator = null
 MacroManager.init = function ()
     return self.runMacro("init")
 end function
-MacroManager.runMacro = function (name)
+MacroManager.runMacro = function (name, trail = null)
+    if trail == null then trail = []
+    if trail.indexOf(name) != null then return MacroCycleError.New("Recursive macro: " + (trail + [name]).join(" -> "))
+
     commandManager = self.mediator.getExtension("commandManager")
     macro = self.getMacro(name)
     if macro isa Error then return Error.New("Could not find macro " + name)
 
+    queueLength = commandManager.queue.len
+    nextTrail = trail + [name]
     lines = macro.split("\n")
     for line in lines
-        commandManager.executeCommand(line)
+        result = commandManager.executeCommand(line, null, nextTrail)
+        if result isa Error then
+            if trail.len == 0 then commandManager.queue = commandManager.queue[:queueLength]
+            return result
+        end if
     end for
 end function
 MacroManager.getMacro = function (name)

@@ -1,0 +1,41 @@
+// Standalone synthetic benchmark; no game objects or network operations.
+import_code("../utils/table-format.src")
+
+legacyTablePad = function(value, spaces)
+    for i in range(0, spaces - 1)
+        value = value + " "
+    end for
+    return value
+end function
+
+iterations = 500
+widths = [2, 8, 24, 64, 128]
+legacyLength = 0
+newLength = 0
+
+for width in widths
+    if legacyTablePad("example", width) != viperTablePad("example", width) then exit("Output mismatch")
+end for
+
+legacyStart = time
+for i in range(1, iterations)
+    for width in widths
+        legacyLength = legacyLength + legacyTablePad("example", width).len
+    end for
+end for
+legacyElapsed = time - legacyStart
+
+newStart = time
+for i in range(1, iterations)
+    for width in widths
+        newLength = newLength + viperTablePad("example", width).len
+    end for
+end for
+newElapsed = time - newStart
+
+if legacyLength != newLength then exit("Length mismatch")
+print("Calls per variant: " + (iterations * widths.len))
+print("Legacy seconds: " + legacyElapsed)
+print("New seconds: " + newElapsed)
+if newElapsed > 0 then print("Legacy/new ratio: " + (legacyElapsed / newElapsed))
+print("Output lengths identical: " + newLength)

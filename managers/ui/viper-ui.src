@@ -1,6 +1,7 @@
 import_code("../../facades/computer-objects/file.src")
 import_code("../../libs/functional.src")
 import_code("../theme/theme-manager.src")
+import_code("../../utils/table-format.src")
 
 COLORS = {
     "RED": "#c3201f",
@@ -10,13 +11,6 @@ COLORS = {
     "GRAY": "#343434",
     "WHITE": "#fff"
 }
-
-addSpaceString = function (string, spaces)
-    for i in range(0, spaces - 1)
-        string = string + " "
-    end for
-    return string
-end function
 
 viperCoolText = "
 <color=#343434>##################################################</color>
@@ -40,6 +34,49 @@ viperCoolText = "
 ViperUi = {}
 ViperUi.singleton = null
 ViperUi.mediator = null
+ViperUi.columnGap = 2
+ViperUi.helpLayout = "table"
+ViperUi.promptLayout = "classic"
+ViperUi.language = "en"
+ViperUi.preset = "classic"
+
+ViperUi.frenchLabels = {
+    "permissions": "droits", "owner": "propriétaire", "name": "nom", "size": "taille",
+    "user": "utilisateur", "command": "commande", "args": "arguments",
+    "library": "bibliothèque", "current": "actuel", "mem": "mémoire",
+    "public ip": "IP publique", "local ip": "IP locale", "handler": "gestionnaire",
+    "host": "hôte", "forwarded": "redirigé", "state": "état"
+}
+
+// Display labels only. Internal keys and command syntax stay unchanged.
+ViperUi.label = function(key)
+    if self.language != "fr" then return key
+    if self.frenchLabels.hasIndex(key) then return self.frenchLabels[key]
+    return key
+end function
+ViperUi.configure = function(config)
+    preferences = {}
+    if config.hasIndex("ui") then preferences = config.ui
+    if typeof(preferences) != "map" then return Error.New("viper-config.json: ui must be an object")
+
+    gaps = {"compact": 1, "normal": 2, "wide": 3}
+    options = {"density": "normal", "help": "table", "prompt": "classic", "language": "en", "preset": "classic"} + preferences
+    if typeof(options.density) != "string" then return Error.New("ui.density must be a string")
+    if not gaps.hasIndex(options.density) then return Error.New("ui.density: compact, normal or wide")
+    if options.help != "table" and options.help != "cards" then return Error.New("ui.help: table or cards")
+    if options.prompt != "classic" and options.prompt != "line" then return Error.New("ui.prompt: classic or line")
+
+    if options.language != "en" and options.language != "fr" then return Error.New("ui.language: en or fr")
+
+    if typeof(options.preset) != "string" then return Error.New("ui.preset must be a string")
+    if options.preset != "classic" and not ThemeManager.presets.hasIndex(options.preset) then return Error.New("ui.preset: classic, dark, cyber or high-contrast")
+
+    self.preset = options.preset
+    self.language = options.language
+    self.columnGap = gaps[options.density]
+    self.helpLayout = options.help
+    self.promptLayout = options.prompt
+end function
 ViperUi.ls = function(children)
     themeManager = self.mediator.getExtension("themeManager")
 
@@ -352,8 +389,14 @@ ViperUi.helpSingle = function (command)
         if not parameter.required then parametersString = parametersString + ") "
     end for
 
-    print themeManger.colorText(THEME_COLORS.HIGHLIGHT, "Command: ") + commandNameColor(command.name + " " + parametersString)
-    print themeManger.colorText(THEME_COLORS.HIGHLIGHT, "Description: ") + themeManger.colorText(THEME_COLORS.TEXT, command.description)
+    commandLabel = "Command: "
+    descriptionLabel = "Description: "
+    if self.language == "fr" then
+        commandLabel = "Commande : "
+        descriptionLabel = "Description : "
+    end if
+    print themeManger.colorText(THEME_COLORS.HIGHLIGHT, commandLabel) + commandNameColor(command.name + " " + parametersString)
+    print themeManger.colorText(THEME_COLORS.HIGHLIGHT, descriptionLabel) + themeManger.colorText(THEME_COLORS.TEXT, command.description)
     print()
 end function
 ViperUi.help = function (commands)
@@ -402,6 +445,16 @@ ViperUi.help = function (commands)
     end function
     items = map(commands, @handleGetItem)
 
+    if self.helpLayout == "cards" then
+        for item in items
+            title = item.command.color(item.command.text)
+            if item.arguments.text != "" then title = title + " " + item.arguments.color(item.arguments.text)
+            print title
+            print "  " + item.description.color(item.description.text)
+            print()
+        end for
+        return
+    end if
     self.displayTable(keys, items)
 end function
 ViperUi.fileSystem = function(file, depth = 0)
@@ -428,72 +481,92 @@ ViperUi.displaySession = function(session)
     ip = session.data.ip
     name = "file"
     if handler.type != "file" then name = handler.name
-    result = "<color=" + COLORS.GRAY + "><pos=4.95>———(" + handler.user + "@" + "<color=" + COLORS.RED + ">" + name + "</color>" + ")——[" + "<color=" + COLORS.RED + ">" + ip.public + "</color>" + "]——[" + ip.local + "]——[" + "<color=" + COLORS.RED + ">" + handler.path + "</color>" + "]——[" + "<color=" + COLORS.GREEN + ">" + handler.type + "</color>" + "]<voffset=-0.35em><pos=0><rotate=90>—<pos=0><voffset=-0.7em>—<pos=0><voffset=-1.05em>—<rotate=0><pos=4.95><voffset=-1.4em>——<#c3201f>$</color></color> "
+    if self.promptLayout == "line" then
+        identity = themeManger.colorText(THEME_COLORS.INFO, handler.user + "@" + name)
+        location = themeManger.colorText(THEME_COLORS.TEXT, handler.path)
+        kind = themeManger.colorText(THEME_COLORS.SUCCESS, handler.type)
+        return identity + " [" + ip.public + "] [" + ip.local + "] " + location + " (" + kind + ") $ "
+    end if
+    frame = COLORS.GRAY
+    accent = COLORS.RED
+    statusColor = COLORS.GREEN
+    if self.preset != "classic" then
+        frame = themeManger.colors.secondary
+        accent = themeManger.colors.highlight
+        statusColor = themeManger.colors.success
+    end if
+    result = "<color=" + frame + "><pos=4.95>———(" + handler.user + "@" + "<color=" + accent + ">" + name + "</color>" + ")——[" + "<color=" + accent + ">" + ip.public + "</color>" + "]——[" + ip.local + "]——[" + "<color=" + accent + ">" + handler.path + "</color>" + "]——[" + "<color=" + statusColor + ">" + handler.type + "</color>" + "]<voffset=-0.35em><pos=0><rotate=90>—<pos=0><voffset=-0.7em>—<pos=0><voffset=-1.05em>—<rotate=0><pos=4.95><voffset=-1.4em>——<" + accent + ">$</color></color> "
     return result
 end function
 ViperUi.init = function ()
     print(viperCoolText)
     print()
-    print "<color=" + COLORS.GRAY + ">" + "<color=" + COLORS.RED + ">" + "Version" + "</color>" + ": " + "<color=" + COLORS.GREEN + ">" + "3.1.7" + "</color>" + "</color>"
+    print "<color=" + COLORS.GRAY + ">" + "<color=" + COLORS.RED + ">" + "Version" + "</color>" + ": " + "<color=" + COLORS.GREEN + ">" + "3.1.7-custom.3-dev" + "</color>" + "</color>"
     print()
 end function
 ViperUi.displayTable = function (keys, items)
-    themeManger = self.mediator.getExtension("themeManager")
+    themeManager = self.mediator.getExtension("themeManager")
+    gap = self.columnGap
     longestItemPerKey = {}
+    displayLabels = {}
 
     for key in keys
-        longestItemPerKey[key] = key.len
+        label = self.label(key).upper()
+        displayLabels[key] = label
+        longestItemPerKey[key] = label.len
     end for
 
     for item in items
         for key in keys
-            if item[key].text.len > longestItemPerKey[key] then longestItemPerKey[key] = item[key].text.len
+            cellLength = item[key].text.len
+            if cellLength > longestItemPerKey[key] then longestItemPerKey[key] = cellLength
         end for
     end for
 
     keysString = ""
+    separatorString = ""
     for key in keys
-        keysString = keysString + themeManger.colorText(THEME_COLORS.HIGHLIGHT, addSpaceString(key.upper(), longestItemPerKey[key] - key.len + 2))
+        label = displayLabels[key]
+        padding = longestItemPerKey[key] - label.len + gap
+        keysString = keysString + themeManager.colorText(THEME_COLORS.HIGHLIGHT, viperTablePad(label, padding))
+        separator = viperTableRepeat("-", label.len)
+        separatorString = separatorString + themeManager.colorText(THEME_COLORS.SECONDARY, viperTablePad(separator, padding))
     end for
     print keysString
+    print separatorString
+    if items.len == 0 and self.language == "fr" then print themeManager.colorText(THEME_COLORS.TEXT, "Aucun élément à afficher.")
 
-    seperatorString = ""
-    for key in keys
-        string = ""
-        for i in range(0, key.len - 1)
-            string = string + "-"
+    for item in items
+        line = ""
+        for key in keys
+            cell = item[key]
+            value = cell.text
+            line = line + cell.color(viperTablePad(value, longestItemPerKey[key] - value.len + gap))
         end for
-        seperatorString = seperatorString + themeManger.colorText(THEME_COLORS.SECONDARY, addSpaceString(string, longestItemPerKey[key] - string.len + 2))
+        print line
     end for
-print seperatorString
-
-for item in items
-    string = ""
-    for key in keys
-        keyRes = addSpaceString(item[key].text, longestItemPerKey[key] - item[key].text.len + 2)
-        string = string + item[key].color(keyRes)
-    end for
-    print string
-end for
 end function
 ViperUi.history = function(commands)
     themeManager = self.mediator.getExtension("themeManager")
     keys = ["id", "command", "args"]
 
+    idColor = @themeManager.color(THEME_COLORS.WARNING)
+    commandColor = @themeManager.color(THEME_COLORS.INFO)
+    argsColor = @themeManager.color(THEME_COLORS.SECONDARY)
     i = 0
     handleGetItem = function(command)
         result = {}
         result.id = {
             "text": str(i),
-            "color": @themeManager.color(THEME_COLORS.WARNING)
+            "color": @idColor
         }
         result.command = {
             "text": command[0].name,
-            "color": @themeManager.color(THEME_COLORS.INFO)
+            "color": @commandColor
         }
         result.args = {
             "text": command[1],
-            "color": @themeManager.color(THEME_COLORS.SECONDARY)
+            "color": @argsColor
         }
         outer.i = outer.i + 1
         return result

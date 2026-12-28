@@ -1,3 +1,5 @@
+import_code("./error.src")
+
 parse = function(jsonString)
 	p = new Parser
 	return p.parse(jsonString)
@@ -20,179 +22,181 @@ hexToInt = function(s)
 end function
 
 escape = function(s)
-	for i in _escapeIndexes
-		s = s.replace(_escapeFrom[i], _escapeTo[i])
-	end for
-	return s
-end function
-
-unescape = function(s)
-	result = []
-	i = 0
-	maxi = s.len
-	while i < maxi
-		di = 1
-		if s[i] == "\" then
-			di = 2
-			c = s[i+1]
-			if c == "b" then
-				result.push char(8)
-			else if c == "t" then
-				result.push char(9)
-			else if c == "n" then
-				result.push char(10)
-			else if c == "f" then
-				result.push char(12)
-			else if c == "r" then
-				result.push char(13)
-			else if c == "u" then
-				hex = s[i+2:i+6]
-				result.push char(hexToInt(hex))
-				di = 6
-			else
-				result.push c
-			end if
+	parts = []
+	for c in s
+		i = _escapeFrom.indexOf(c)
+		if i != null then
+			parts.push(_escapeTo[i])
 		else
-			result.push s[i]
+			control = _controlChars.indexOf(c)
+			if control == null then
+				parts.push(c)
+			else
+				parts.push("\u00" + _hexDigits[floor(control / 16)] + _hexDigits[control % 16])
+			end if
 		end if
-		i = i + di
-	end while
-	return result.join("")
+	end for
+	return parts.join("")
 end function
 
 Parser = {}
 Parser.source = ""
-Parser._sourceLen = 0
 Parser._p = 0
 
-Parser.init = function(source)
+Parser.parse = function(source)
+	if typeof(source) != "string" then return Error.New("JSON input must be a string")
 	self.source = source
-	self._sourceLen = source.len
+	self._p = 0
+	value = self._parseValue(0)
+	if value isa Error then return value
+	self._skipWhitespace()
+	if self._peek() != "" then return self._error("Unexpected trailing content")
+	return value
 end function
 
-Parser.parse = function(source=null)
-	if source != null then self.init source
-	self._p = 0
-	return self._parseElement
+Parser._error = function(message)
+	return Error.New(message + " (JSON position " + (self._p + 1) + ")")
+end function
+
+Parser._peek = function()
+	if self._p >= self.source.len then return ""
+	return self.source[self._p]
 end function
 
 whitespace = " " + char(9) + char(10) + char(13)
 Parser._skipWhitespace = function()
-	while self._p < self._sourceLen
-		c = self.source[self._p]
-		if whitespace.indexOf(c) == null then break
+	c = self._peek()
+	while c != "" and whitespace.indexOf(c) != null
 		self._p = self._p + 1
+		c = self._peek()
 	end while
 end function
-		
-Parser._parseElement = function()
-	return self._parseValue
+
+Parser._take = function(token)
+	if self.source[self._p:self._p + token.len] != token then return false
+	self._p = self._p + token.len
+	return true
 end function
 
-Parser._parseValue = function()
-	self._skipWhitespace
-	c = self.source[self._p]
-	if c == """" then return self._parseString
-	if "0123456789-.".indexOf(c) != null then return self._parseNumber
-	if c == "[" then return self._parseList
-	if c == "{" then return self._parseMap
-	if c == "t" and self.source[self._p:self._p+4] == "true" then
-		self._p = self._p + 4
-		return true
-	end if
-	if c == "f" and self.source[self._p:self._p+5] == "false" then
-		self._p = self._p + 5
-		return false
-	end if
-	if c == "n" and self.source[self._p:self._p+4] == "null" then
-		self._p = self._p + 4
-		return null
-	end if
+Parser._parseValue = function(depth)
+	self._skipWhitespace()
+	if depth >= 64 then return self._error("JSON nesting limit exceeded")
+	c = self._peek()
+	if c == """" then return self._parseString()
+	if c == "[" then return self._parseList(depth)
+	if c == "{" then return self._parseMap(depth)
+	if c == "-" or self._isDigit(c) then return self._parseNumber()
+	if self._take("true") then return true
+	if self._take("false") then return false
+	if self._take("null") then return null
+	return self._error("Expected a JSON value")
 end function
 
-Parser._parseList = function()
+Parser._parseList = function(depth)
 	self._p = self._p + 1
-	self._skipWhitespace
+	self._skipWhitespace()
 	result = []
-	while self._p < self._sourceLen
-		c = self.source[self._p]
-		if c == "]" then break
-		result.push self._parseElement
-		self._skipWhitespace
-		c = self.source[self._p]
-		if c == "," then
-			self._p = self._p + 1
-			self._skipWhitespace
-		end if
+	if self._take("]") then return result
+	while true
+		value = self._parseValue(depth + 1)
+		if value isa Error then return value
+		result.push(value)
+		self._skipWhitespace()
+		if self._take("]") then return result
+		if not self._take(",") then return self._error("Expected ',' or ']'")
 	end while
-	self._p = self._p + 1
-	return result
 end function
 
-Parser._parseMap = function()
+Parser._parseMap = function(depth)
 	self._p = self._p + 1
-	self._skipWhitespace
+	self._skipWhitespace()
 	result = {}
-	while self._p < self._sourceLen
-		c = self.source[self._p]
-		if c == "}" then break
-		if c != """" then
-			print "JSON error: object member key must be a string literal"	// ToDo: better error handling!
-			print "Error at position " + self._p + ": " + self.source[self._p-60 : self._p+60]
-			return null
-		end if
-		key = self._parseString
-		self._skipWhitespace
-		
-		if self.source[self._p] != ":" then
-			print "JSON error: colon expected"
-			print "Error at position " + self._p + ": " + self.source[self._p-60 : self._p+60]
-			return null
-		end if
-		self._p = self._p + 1
-		self._skipWhitespace
-		
-		value = self._parseElement
+	if self._take("}") then return result
+	while true
+		if self._peek() != """" then return self._error("Expected a quoted object key")
+		key = self._parseString()
+		if key isa Error then return key
+		self._skipWhitespace()
+		if not self._take(":") then return self._error("Expected ':' after object key")
+		value = self._parseValue(depth + 1)
+		if value isa Error then return value
 		result[key] = value
-		self._skipWhitespace
-		
-		c = self.source[self._p]
-		if c == "," then
-			self._p = self._p + 1
-			self._skipWhitespace
-		end if
+		self._skipWhitespace()
+		if self._take("}") then return result
+		if not self._take(",") then return self._error("Expected ',' or '}'")
+		self._skipWhitespace()
 	end while
-	self._p = self._p + 1
-	return result
 end function
 
 Parser._parseString = function()
 	self._p = self._p + 1
-	startPos = self._p
-	anyEscape = false
-	while self._p < self._sourceLen
-		c = self.source[self._p]
+	parts = []
+	while self._p < self.source.len
+		c = self._peek()
 		self._p = self._p + 1
-		if c == """" then break
+		if c == """" then return parts.join("")
+		if _controlChars.indexOf(c) != null then return self._error("Unescaped control character")
 		if c == "\" then
-			anyEscape = true
-			self._p = self._p + 1
+			c = self._parseEscape()
+			if c isa Error then return c
 		end if
+		parts.push(c)
 	end while
-	result = self.source[startPos : self._p-1]
-	if anyEscape then result = unescape(result)
-	return result
+	return self._error("Unterminated string")
+end function
+
+Parser._parseEscape = function()
+	c = self._peek()
+	if c == "" then return self._error("Unterminated escape sequence")
+	self._p = self._p + 1
+	if c == "/" then return c
+	if c == "u" then
+		hex = self.source[self._p:self._p + 4]
+		if hex.len != 4 then return self._error("Incomplete Unicode escape")
+		for digit in hex
+			if not hasIndex(_hexDigitMap, digit) then return self._error("Invalid Unicode escape")
+		end for
+		codePoint = hexToInt(hex)
+		if codePoint >= 55296 and codePoint <= 57343 then return self._error("Unsupported Unicode surrogate escape")
+		self._p = self._p + 4
+		return char(codePoint)
+	end if
+	i = _escapeTo.indexOf("\" + c)
+	if i == null then return self._error("Invalid string escape")
+	return _escapeFrom[i]
+end function
+
+Parser._isDigit = function(c)
+	return c != "" and "0123456789".indexOf(c) != null
+end function
+
+Parser._takeDigits = function()
+	start = self._p
+	while self._isDigit(self._peek())
+		self._p = self._p + 1
+	end while
+	return self._p > start
 end function
 
 Parser._parseNumber = function()
-	startPos = self._p
-	while self._p < self._sourceLen
-		c = self.source[self._p]
-		if "0123456789+-.eE".indexOf(c) == null then break
+	start = self._p
+	self._take("-")
+	if self._take("0") then
+		if self._isDigit(self._peek()) then return self._error("Leading zero in number")
+	else if not self._takeDigits() then
+		return self._error("Expected a digit")
+	end if
+	if self._take(".") then
+		if not self._takeDigits() then return self._error("Expected a fractional digit")
+	end if
+	exponent = self._peek()
+	if exponent == "e" or exponent == "E" then
 		self._p = self._p + 1
-	end while
-	result = val(self.source[startPos : self._p])
-	return result
+		sign = self._peek()
+		if sign == "+" or sign == "-" then self._p = self._p + 1
+		if not self._takeDigits() then return self._error("Expected an exponent digit")
+	end if
+	return val(self.source[start:self._p])
 end function
 
 _listToJSON = function(lst, compact, indent)
@@ -243,6 +247,10 @@ for i in range(0,15)
 	end if
 end for
 
-_escapeFrom = ["\\", """", char(8), char(9), char(10), char(12), char(13)]
-_escapeTo = ["\\", "\""", "\b","\t","\n","\f","\r"]
-_escapeIndexes = _escapeFrom.indexes
+_hexDigits = "0123456789ABCDEF"
+_controlChars = ""
+for i in range(0, 31)
+	_controlChars = _controlChars + char(i)
+end for
+_escapeFrom = ["\", """", char(8), char(9), char(10), char(12), char(13)]
+_escapeTo = ["\\", "\""", "\b", "\t", "\n", "\f", "\r"]
