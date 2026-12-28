@@ -59,3 +59,9 @@
 - Préférence facultative `ui.language` : `en` (par défaut) ou `fr`.
 - Libellés génériques traduits sans changer les clés internes ni les commandes ; alignement recalculé sur le libellé affiché.
 - Deux nouveaux cas de test ajoutés, non exécutés dans cet environnement.
+
+## Phase 3 — thèmes et validation de la langue
+
+- Choix facultatif de Classic, Dark, Cyber ou High Contrast avec `ui.preset`. Les couleurs personnelles restent enregistrées.
+- En-têtes français supplémentaires, ponctuation de l’aide détaillée et message français pour les tableaux vides. Anglais conservé par défaut.
+- Les deux tests de langue du lot 2 et les quatre nouveaux cas réussissent avec Greybel-RS, soit 44/44. [Contraste et limites de validation](VALIDATION.md).

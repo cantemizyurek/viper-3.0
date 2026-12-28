@@ -58,3 +58,16 @@ Une première série de cinq essais alternés a donné 0,081 et 0,080 ms pour l�
 - L’historique prépare trois fonctions de couleur par affichage, contre trois par ligne auparavant. Pour 50 lignes, cela représente 3 créations au lieu de 150 pour les cellules, hors en-tête. Ce décompte vient du code. La mémoire en octets et le pic d’utilisation n’ont pas été mesurés. Un historique vide crée désormais aussi ces trois fonctions.
 - Les couleurs sont recalculées au prochain affichage. Un cache persistant risquerait de conserver un thème périmé. La réutilisation des couleurs dans l’aide et la répétition directe de l’indentation de l’arborescence restent à mesurer avant toute modification.
 - Aucun résultat ne mesure le rendu graphique dans Grey Hack ni les performances globales de Viper.
+
+## Phase 3 — comparaison avec de67e73
+
+Même outil, même profil et mêmes scripts que ci-dessus. Chaque paire alterne l’ordre de lancement sur la même machine. Les valeurs sont des médianes en millisecondes. L’interface et l’historique utilisent les options par défaut.
+
+| Série | Version | Création et bandeau | Dix historiques | Remplissage direct |
+|---|---|---:|---:|---:|
+| 15 essais UI, 5 de remplissage | `de67e73` | 0,107 | 100,485 | 14,372 |
+| Même série | Avec palettes | 0,103 | 105,196 | 22,305 |
+| 31 essais UI, 21 de remplissage | `de67e73` | 0,123 | 100,921 | 12,666 |
+| Même série | Avec palettes | 0,104 | 98,558 | 12,559 |
+
+Le premier écart de +4,7 % sur l’historique ne se reproduit pas dans la série longue (−2,3 %). Le test isolé de remplissage, dont le code est inchangé, varie également. Les mesures ne montrent pas de régression reproductible. Les 541 lignes hors durées sont identiques dans les deux copies et les deux méthodes de remplissage produisent chacune 130 500 caractères. Les essais excluent le chargement des préférences, l’application des palettes, le rendu en jeu et la consommation mémoire.

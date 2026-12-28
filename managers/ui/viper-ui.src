@@ -38,12 +38,20 @@ ViperUi.columnGap = 2
 ViperUi.helpLayout = "table"
 ViperUi.promptLayout = "classic"
 ViperUi.language = "en"
+ViperUi.preset = "classic"
+
+ViperUi.frenchLabels = {
+    "permissions": "droits", "owner": "propriétaire", "name": "nom", "size": "taille",
+    "user": "utilisateur", "command": "commande", "args": "arguments",
+    "library": "bibliothèque", "current": "actuel", "mem": "mémoire",
+    "public ip": "IP publique", "local ip": "IP locale", "handler": "gestionnaire",
+    "host": "hôte", "forwarded": "redirigé", "state": "état"
+}
 
 // Display labels only. Internal keys and command syntax stay unchanged.
 ViperUi.label = function(key)
     if self.language != "fr" then return key
-    labels = {"permissions": "droits", "owner": "propriétaire", "name": "nom", "size": "taille", "user": "utilisateur", "id": "id", "command": "commande", "arguments": "arguments", "args": "arguments", "description": "description", "library": "bibliothèque", "version": "version", "current": "actuel", "cpu": "cpu", "mem": "mémoire", "pid": "pid"}
-    if labels.hasIndex(key) then return labels[key]
+    if self.frenchLabels.hasIndex(key) then return self.frenchLabels[key]
     return key
 end function
 ViperUi.configure = function(config)
@@ -52,7 +60,7 @@ ViperUi.configure = function(config)
     if typeof(preferences) != "map" then return Error.New("viper-config.json: ui must be an object")
 
     gaps = {"compact": 1, "normal": 2, "wide": 3}
-    options = {"density": "normal", "help": "table", "prompt": "classic", "language": "en"} + preferences
+    options = {"density": "normal", "help": "table", "prompt": "classic", "language": "en", "preset": "classic"} + preferences
     if typeof(options.density) != "string" then return Error.New("ui.density must be a string")
     if not gaps.hasIndex(options.density) then return Error.New("ui.density: compact, normal or wide")
     if options.help != "table" and options.help != "cards" then return Error.New("ui.help: table or cards")
@@ -60,6 +68,10 @@ ViperUi.configure = function(config)
 
     if options.language != "en" and options.language != "fr" then return Error.New("ui.language: en or fr")
 
+    if typeof(options.preset) != "string" then return Error.New("ui.preset must be a string")
+    if options.preset != "classic" and not ThemeManager.presets.hasIndex(options.preset) then return Error.New("ui.preset: classic, dark, cyber or high-contrast")
+
+    self.preset = options.preset
     self.language = options.language
     self.columnGap = gaps[options.density]
     self.helpLayout = options.help
@@ -378,9 +390,13 @@ ViperUi.helpSingle = function (command)
     end for
 
     commandLabel = "Command: "
-    if self.language == "fr" then commandLabel = "Commande : "
+    descriptionLabel = "Description: "
+    if self.language == "fr" then
+        commandLabel = "Commande : "
+        descriptionLabel = "Description : "
+    end if
     print themeManger.colorText(THEME_COLORS.HIGHLIGHT, commandLabel) + commandNameColor(command.name + " " + parametersString)
-    print themeManger.colorText(THEME_COLORS.HIGHLIGHT, "Description: ") + themeManger.colorText(THEME_COLORS.TEXT, command.description)
+    print themeManger.colorText(THEME_COLORS.HIGHLIGHT, descriptionLabel) + themeManger.colorText(THEME_COLORS.TEXT, command.description)
     print()
 end function
 ViperUi.help = function (commands)
@@ -471,7 +487,15 @@ ViperUi.displaySession = function(session)
         kind = themeManger.colorText(THEME_COLORS.SUCCESS, handler.type)
         return identity + " [" + ip.public + "] [" + ip.local + "] " + location + " (" + kind + ") $ "
     end if
-    result = "<color=" + COLORS.GRAY + "><pos=4.95>———(" + handler.user + "@" + "<color=" + COLORS.RED + ">" + name + "</color>" + ")——[" + "<color=" + COLORS.RED + ">" + ip.public + "</color>" + "]——[" + ip.local + "]——[" + "<color=" + COLORS.RED + ">" + handler.path + "</color>" + "]——[" + "<color=" + COLORS.GREEN + ">" + handler.type + "</color>" + "]<voffset=-0.35em><pos=0><rotate=90>—<pos=0><voffset=-0.7em>—<pos=0><voffset=-1.05em>—<rotate=0><pos=4.95><voffset=-1.4em>——<#c3201f>$</color></color> "
+    frame = COLORS.GRAY
+    accent = COLORS.RED
+    statusColor = COLORS.GREEN
+    if self.preset != "classic" then
+        frame = themeManger.colors.secondary
+        accent = themeManger.colors.highlight
+        statusColor = themeManger.colors.success
+    end if
+    result = "<color=" + frame + "><pos=4.95>———(" + handler.user + "@" + "<color=" + accent + ">" + name + "</color>" + ")——[" + "<color=" + accent + ">" + ip.public + "</color>" + "]——[" + ip.local + "]——[" + "<color=" + accent + ">" + handler.path + "</color>" + "]——[" + "<color=" + statusColor + ">" + handler.type + "</color>" + "]<voffset=-0.35em><pos=0><rotate=90>—<pos=0><voffset=-0.7em>—<pos=0><voffset=-1.05em>—<rotate=0><pos=4.95><voffset=-1.4em>——<" + accent + ">$</color></color> "
     return result
 end function
 ViperUi.init = function ()
@@ -510,6 +534,7 @@ ViperUi.displayTable = function (keys, items)
     end for
     print keysString
     print separatorString
+    if items.len == 0 and self.language == "fr" then print themeManager.colorText(THEME_COLORS.TEXT, "Aucun élément à afficher.")
 
     for item in items
         line = ""

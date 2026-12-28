@@ -106,4 +106,28 @@ Les 541 lignes du bandeau et de l’historique synthétique de `tests/benchmark-
 
 ## Phase 3 — lot 2, traduction partielle
 
-Deux nouveaux tests couvrent les en-têtes français, le recalcul des largeurs, le retour à l'anglais et le rejet d'une langue invalide sans application partielle. Ils ont été ajoutés après les 38 tests rapportés pour le lot 1. Ils n'ont pas encore été exécutés. Le code de commandes et les descriptions techniques ne sont pas modifiés. Vérifier également l'affichage des accents et la compatibilité des réglages dans Grey Hack.
+Deux nouveaux tests couvrent les en-têtes français, le recalcul des largeurs, le retour à l'anglais et le rejet d'une langue invalide sans application partielle. Ils ont été ajoutés après les 38 tests rapportés pour le lot 1. Leur première exécution est documentée ci-dessous. Le code de commandes et les descriptions techniques ne sont pas modifiés. Vérifier également l'affichage des accents et la compatibilité des réglages dans Grey Hack.
+
+## Phase 3 — langues et thèmes
+
+Greybel-RS corrigé `dd0eebc`, CLI 0.2.0, Rust 1.100.1, profil de développement. Exécution de `greybel execute test.src` dans chaque copie. Les trois processus ont terminé avec le code 0. Le décompte exclut les groupes et le parent `reduce`.
+
+| Copie | Tests élémentaires réussis |
+|---|---:|
+| Premier lot `ea00b52` | 38/38 |
+| Départ `de67e73`, dont les deux cas de langue | 40/40 |
+| Avec les palettes | 44/44 |
+
+Les quatre nouveaux cas vérifient les accents et séparateurs aux trois densités, les deux invites avec les palettes et le retour aux couleurs personnelles, le rejet atomique d’une palette invalide et l’aide française détaillée, en tableau et en fiches. Le contrôle compare les chaînes et les balises avant leur interprétation graphique. Les cas de stabilité et de conservation de la configuration restent réussis.
+
+Exécuter `python3 tests/check_contrast.py` pour contrôler les huit couleurs de chaque nouvelle palette sur le fond sRGB `#121212`. Le rapport de contraste divise la luminance relative la plus élevée augmentée de 0,05 par la plus faible augmentée de 0,05.
+
+| Palette | Seuil | Minimum mesuré | Rôle |
+|---|---:|---:|---|
+| Dark | 4,5 | 7,306 | secondary |
+| Cyber | 4,5 | 7,356 | error |
+| High Contrast | 7 | 10,332 | error |
+
+Classic conserve les réglages existants et ne garantit aucun contraste minimal. Le registre garde ses 53 noms distincts et l’empreinte de phase 1. Les fichiers `commands.src` et `LICENSE` restent identiques à `de67e73`. Le bandeau avec crédits figure dans les 541 lignes comparées lors des [mesures](PERFORMANCE.md).
+
+Aucune exécution de cette phase dans Grey Hack. En complément des contrôles manuels précédents, vérifier les glyphes de `PROPRIÉTAIRE` et `ÉTAT`, les retours à la ligne et chaque palette sur le fond réel du terminal. Après retour à Classic, vérifier les couleurs personnelles et le contenu du fichier de configuration.
