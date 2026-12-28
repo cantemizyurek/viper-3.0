@@ -37,18 +37,30 @@ ViperUi.mediator = null
 ViperUi.columnGap = 2
 ViperUi.helpLayout = "table"
 ViperUi.promptLayout = "classic"
+ViperUi.language = "en"
+
+// Display labels only. Internal keys and command syntax stay unchanged.
+ViperUi.label = function(key)
+    if self.language != "fr" then return key
+    labels = {"permissions": "droits", "owner": "propriétaire", "name": "nom", "size": "taille", "user": "utilisateur", "id": "id", "command": "commande", "arguments": "arguments", "args": "arguments", "description": "description", "library": "bibliothèque", "version": "version", "current": "actuel", "cpu": "cpu", "mem": "mémoire", "pid": "pid"}
+    if labels.hasIndex(key) then return labels[key]
+    return key
+end function
 ViperUi.configure = function(config)
     preferences = {}
     if config.hasIndex("ui") then preferences = config.ui
     if typeof(preferences) != "map" then return Error.New("viper-config.json: ui must be an object")
 
     gaps = {"compact": 1, "normal": 2, "wide": 3}
-    options = {"density": "normal", "help": "table", "prompt": "classic"} + preferences
+    options = {"density": "normal", "help": "table", "prompt": "classic", "language": "en"} + preferences
     if typeof(options.density) != "string" then return Error.New("ui.density must be a string")
     if not gaps.hasIndex(options.density) then return Error.New("ui.density: compact, normal or wide")
     if options.help != "table" and options.help != "cards" then return Error.New("ui.help: table or cards")
     if options.prompt != "classic" and options.prompt != "line" then return Error.New("ui.prompt: classic or line")
 
+    if options.language != "en" and options.language != "fr" then return Error.New("ui.language: en or fr")
+
+    self.language = options.language
     self.columnGap = gaps[options.density]
     self.helpLayout = options.help
     self.promptLayout = options.prompt
@@ -365,7 +377,9 @@ ViperUi.helpSingle = function (command)
         if not parameter.required then parametersString = parametersString + ") "
     end for
 
-    print themeManger.colorText(THEME_COLORS.HIGHLIGHT, "Command: ") + commandNameColor(command.name + " " + parametersString)
+    commandLabel = "Command: "
+    if self.language == "fr" then commandLabel = "Commande : "
+    print themeManger.colorText(THEME_COLORS.HIGHLIGHT, commandLabel) + commandNameColor(command.name + " " + parametersString)
     print themeManger.colorText(THEME_COLORS.HIGHLIGHT, "Description: ") + themeManger.colorText(THEME_COLORS.TEXT, command.description)
     print()
 end function
@@ -470,9 +484,12 @@ ViperUi.displayTable = function (keys, items)
     themeManager = self.mediator.getExtension("themeManager")
     gap = self.columnGap
     longestItemPerKey = {}
+    displayLabels = {}
 
     for key in keys
-        longestItemPerKey[key] = key.len
+        label = self.label(key).upper()
+        displayLabels[key] = label
+        longestItemPerKey[key] = label.len
     end for
 
     for item in items
@@ -485,9 +502,10 @@ ViperUi.displayTable = function (keys, items)
     keysString = ""
     separatorString = ""
     for key in keys
-        padding = longestItemPerKey[key] - key.len + gap
-        keysString = keysString + themeManager.colorText(THEME_COLORS.HIGHLIGHT, viperTablePad(key.upper(), padding))
-        separator = viperTableRepeat("-", key.len)
+        label = displayLabels[key]
+        padding = longestItemPerKey[key] - label.len + gap
+        keysString = keysString + themeManager.colorText(THEME_COLORS.HIGHLIGHT, viperTablePad(label, padding))
+        separator = viperTableRepeat("-", label.len)
         separatorString = separatorString + themeManager.colorText(THEME_COLORS.SECONDARY, viperTablePad(separator, padding))
     end for
     print keysString

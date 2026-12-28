@@ -53,3 +53,9 @@
 - Trois [préférences facultatives](INTERFACE.md) règlent l’espacement des tableaux, l’aide en fiches et l’invite sur une ligne.
 - La présentation d’origine reste celle par défaut. Une option invalide déclenche un diagnostic avant toute application du bloc `ui`.
 - 38 tests réussis dans le simulateur, dont cinq nouveaux cas d’interface. Validation en jeu à effectuer.
+
+## Phase 3 — lot 2, langue de présentation expérimentale
+
+- Préférence facultative `ui.language` : `en` (par défaut) ou `fr`.
+- Libellés génériques traduits sans changer les clés internes ni les commandes ; alignement recalculé sur le libellé affiché.
+- Deux nouveaux cas de test ajoutés, non exécutés dans cet environnement.

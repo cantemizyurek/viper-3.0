@@ -103,3 +103,7 @@ Les 541 lignes du bandeau et de l’historique synthétique de `tests/benchmark-
 2. Dans une copie de test, appliquer [l’exemple compact](INTERFACE.md), relancer et vérifier les fiches, l’invite, les couleurs du thème et l’espacement de l’historique.
 3. Essayer `wide`, puis une valeur inconnue pour `density`. Vérifier le diagnostic, le retour aux réglages par défaut et la conservation des autres préférences.
 4. Remettre `ui` à `{}` et vérifier la présentation après redémarrage.
+
+## Phase 3 — lot 2, traduction partielle
+
+Deux nouveaux tests couvrent les en-têtes français, le recalcul des largeurs, le retour à l'anglais et le rejet d'une langue invalide sans application partielle. Ils ont été ajoutés après les 38 tests rapportés pour le lot 1. Ils n'ont pas encore été exécutés. Le code de commandes et les descriptions techniques ne sont pas modifiés. Vérifier également l'affichage des accents et la compatibilité des réglages dans Grey Hack.

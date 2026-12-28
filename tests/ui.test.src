@@ -136,3 +136,33 @@ uiLineTest = function()
     expect(ui.displaySession(session)).toBe(classic)
 end function
 test "single line prompt preserves fields and honors theme", @uiLineTest
+
+
+uiFrenchLabelsTest = function()
+    ui = newTestUi()
+    expect(ui.configure({"ui": {"language": "fr"}}) isa Error).toBe(false)
+    expect(ui.label("owner")).toBe("propriétaire")
+    expect(ui.label("unknown")).toBe("unknown")
+    originalPrint = @print
+    globals.print = @uiTestPrint
+    ui.history([[{"name": "abc"}, ""]])
+    globals.print = @originalPrint
+    expect(uiTestLines[0]).toBe("<color=#c3201f>ID  </color><color=#c3201f>COMMANDE  </color><color=#c3201f>ARGUMENTS  </color>")
+    expect(uiTestLines[1]).toBe("<color=#343434>--  </color><color=#343434>--------  </color><color=#343434>---------  </color>")
+    expect(uiTestLines[2]).toBe("<color=#fffc33>0   </color><color=#058fab>abc       </color><color=#343434>           </color>")
+    ui.configure({})
+    expect(ui.language).toBe("en")
+    expect(ui.label("owner")).toBe("owner")
+end function
+test "French table headers and default language reset", @uiFrenchLabelsTest
+
+uiInvalidLanguageTest = function()
+    ui = newTestUi()
+    ui.configure({"ui": {"language": "fr", "density": "compact"}})
+    for invalid in [null, [], 42, "xx"]
+        expect(ui.configure({"ui": {"language": invalid, "density": "wide"}}) isa Error).toBe(true)
+        expect(ui.language).toBe("fr")
+        expect(ui.columnGap).toBe(1)
+    end for
+end function
+test "invalid language does not apply preferences partially", @uiInvalidLanguageTest

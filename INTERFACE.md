@@ -25,3 +25,9 @@ Chaque clé est facultative. Pour modifier uniquement l’aide, utilisez `"ui": 
 Le premier tableau de démarrage précède le chargement des préférences. Son espacement reste donc normal. Si une valeur reconnue est invalide, Viper signale l’erreur et conserve les trois réglages par défaut au démarrage. Les clés inconnues sont ignorées.
 
 Pour revenir à la présentation d’origine, remplacez la valeur de `ui` par `{}` et relancez Viper.
+
+## Langue de présentation (lot 2, expérimental)
+
+Ajoutez `"language": "fr"` dans l'objet `ui` existant pour afficher en français les en-têtes génériques des tableaux (droits, propriétaire, nom, taille, commande, arguments, etc.). L'option `"en"` (par défaut) conserve les libellés anglais. La largeur des colonnes utilise les libellés affichés, pas les clés internes.
+
+Les noms de commandes, arguments, données utilisateur, descriptions techniques et diagnostics restent inchangés. Les libellés non traduits restent en anglais. Le premier tableau de démarrage précède le chargement de la configuration et conserve donc l'anglais. La traduction est partielle et son rendu accentué reste à vérifier dans Grey Hack.
